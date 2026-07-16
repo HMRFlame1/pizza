@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slicework | Restaurant Management Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@700&display=swap');
+       
+        :root { --primary-red: #c2410f; }
+       
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+       
+        .game-title {
+            font-family: 'Playfair Display', Georgia, serif;
+            letter-spacing: -1px;
+            line-height: 1.05;
+        }
+        .pizza-visual {
+            box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.4),
+                        inset 0 0 60px rgb(255 255 255 / 0.15),
+                        0 0 0 12px #854d0e;
+            transition: transform 0.2s ease;
+        }
+        .station-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .station-card:hover { transform: translateY(-2px); box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1); }
+        .topping-btn, .ingredient-btn {
+            transition: all 0.1s ease;
+        }
+       
+        .ingredient-btn.selected {
+            background-color: #854d0e;
+            color: white;
+            border-color: #854d0e;
+            box-shadow: 0 0 0 3px rgba(133, 77, 14, 0.3);
+        }
+        .order-card {
+            padding: 16px !important;
+            line-height: 1.45 !important;
+        }
+       
+        .order-card button {
+            padding: 14px 20px !important;
+            font-size: 14px !important;
+            white-space: normal !important;
+            line-height: 1.4 !important;
+        }
+        .pizza-emoji { text-shadow: 0 2px 4px rgb(0 0 0 / 0.3); user-select: none; }
+        .game-container {
+            background: linear-gradient(135deg, #431407 0%, #78350f 100%);
+        }
+        .section-header {
+            background: linear-gradient(to right, #854d0e, #c2410f);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+        .toast {
+            animation: slideIn 0.3s ease forwards;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #854d0e; border-radius: 20px; }
+        .flex-wrap { flex-wrap: wrap !important; }
+        .whitespace-normal { white-space: normal !important; }
+        .leading-relaxed { line-height: 1.45 !important; }
+        
+        .progress-ring {
+            transition: stroke-dashoffset 0.1s linear;
+        }
+        .bake-progress {
+            transition: width 0.1s linear;
+        }
+        .patience-bar {
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-white antialiased">
+<header class="border-b border-white/10 bg-zinc-900/80 backdrop-blur-lg sticky top-0 z-50">
+    <div class="max-w-screen-2xl mx-auto px-6 py-4">
+        <div class="flex items-center justify-between flex-wrap gap-4">
+            <div class="flex items-center gap-x-4">
+                <div class="flex items-center gap-x-3">
+                    <div class="w-14 h-14 bg-gradient-to-br from-orange-600 to-red-600 rounded-2xl flex items-center justify-center shadow-lg shadow-orange-900/50">
+                        <i class="fa-solid fa-pizza-slice text-4xl text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="game-title text-5xl font-bold tracking-tighter">Slicework</h1>
+                        <p class="text-orange-400 text-sm -mt-1 font-medium">GOURMET PIZZERIA SIM</p>
+                    </div>
+                </div>
+            </div>
+           
+            <div class="flex items-center gap-x-6 flex-wrap">
+                <div class="flex items-center gap-x-6 bg-zinc-900 px-6 py-2.5 rounded-3xl border border-white/10">
+                    <div class="flex items-center gap-x-2">
+                        <i class="fa-solid fa-calendar-day text-orange-400"></i>
+                        <div>
+                            <div class="text-xs text-white/60">DAY</div>
+                            <div id="day-display" class="font-mono text-2xl font-semibold tabular-nums">1</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-x-2">
+                        <i class="fa-solid fa-dollar-sign text-emerald-400"></i>
+                        <div>
+                            <div class="text-xs text-white/60">CASH</div>
+                            <div id="money-display" class="font-mono text-2xl font-semibold text-emerald-400 tabular-nums">$245</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-x-2">
+                        <i class="fa-solid fa-heart text-rose-400"></i>
+                        <div>
+                            <div class="text-xs text-white/60">REP</div>
+                            <div class="flex items-center gap-x-1.5">
+                                <div id="rep-display" class="font-mono text-2xl font-semibold text-rose-400 tabular-nums">78</div>
+                                <div class="w-16 h-2 bg-white/10 rounded-full overflow-hidden">
+                                    <div id="rep-bar" class="h-full bg-gradient-to-r from-rose-400 to-red-500 transition-all" style="width: 78%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+               
+                <div class="flex items-center gap-x-2">
+                    <button onclick="pauseGame()" class="px-5 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-x-2 text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-pause"></i><span id="pause-text">Pause</span>
+                    </button>
+                    <button onclick="showShop()" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 flex items-center gap-x-2 text-sm font-semibold shadow-lg shadow-orange-900/30 transition-all active:scale-[0.985]">
+                        <i class="fa-solid fa-store"></i><span>Shop</span>
+                    </button>
+                    <button onclick="endDay()" class="px-5 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-x-2 text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-moon"></i><span>End Day</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+<div class="max-w-screen-2xl mx-auto p-6">
+    <div class="flex items-center justify-between mb-6 px-1 flex-wrap gap-3">
+        <div class="flex items-center gap-x-4">
+            <div class="px-4 py-1.5 bg-white/5 rounded-2xl border border-white/10 text-sm flex items-center gap-x-2 whitespace-normal"><i class="fa-solid fa-users text-orange-400"></i><span id="customers-today">0 served today</span></div>
+            <div class="px-4 py-1.5 bg-white/5 rounded-2xl border border-white/10 text-sm flex items-center gap-x-2 whitespace-normal"><i class="fa-solid fa-tachometer-alt text-orange-400"></i><span id="avg-score">Avg Score: --</span></div>
+        </div>
+        <div class="text-xs px-3 py-1 bg-emerald-900/30 text-emerald-400 rounded-full flex items-center gap-x-1.5 border border-emerald-500/30 whitespace-nowrap">
+            <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+            <span class="font-medium">LIVE SERVICE</span>
+        </div>
+    </div>
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <!-- QUEUE -->
+        <div class="xl:col-span-3 bg-zinc-900 border border-white/10 rounded-3xl p-5 station-card">
+            <div class="flex items-center justify-between mb-4">
+                <div><h2 class="section-header text-2xl flex items-center gap-x-2"><i class="fa-solid fa-user-clock"></i><span>Queue</span></h2><p class="text-xs text-white/50">New customers waiting</p></div>
+                <div id="queue-count" class="px-3 py-1 text-xs font-mono bg-orange-900/60 text-orange-300 rounded-2xl flex items-center justify-center min-w-[28px] h-7">0/5</div>
+            </div>
+            <div id="queue-list" class="space-y-2 min-h-[280px] max-h-[380px] overflow-y-auto pr-1 custom-scroll"></div>
+        </div>
+        <!-- PREP STATION -->
+        <div class="xl:col-span-5 bg-zinc-900 border border-white/10 rounded-3xl p-5 station-card">
+            <div class="flex items-center justify-between mb-4">
+                <div><h2 class="section-header text-2xl flex items-center gap-x-2"><i class="fa-solid fa-mortar-pestle"></i><span>Prep Station</span></h2><p class="text-xs text-white/50">Build pizzas exactly to order</p></div>
+                <div id="prep-count" class="px-3 py-1 text-xs font-mono bg-amber-900/60 text-amber-300 rounded-2xl flex items-center justify-center min-w-[28px] h-7">0</div>
+            </div>
+            <div id="prep-tickets" class="flex gap-2 mb-4 flex-wrap min-h-[42px]"></div>
+            <div id="builder-area" class="hidden bg-zinc-950 border border-white/10 rounded-2xl p-4"></div>
+            <div id="no-ticket-selected" class="text-center py-8 text-white/40 text-sm">Select a ticket from above to start building</div>
+        </div>
+        <!-- OVEN -->
+        <div class="xl:col-span-4 bg-zinc-900 border border-white/10 rounded-3xl p-5 station-card">
+            <div class="flex items-center justify-between mb-4">
+                <div><h2 class="section-header text-2xl flex items-center gap-x-2"><i class="fa-solid fa-fire-burner"></i><span>Oven</span></h2><p class="text-xs text-white/50">Timing is everything</p></div>
+                <div id="oven-count" class="px-3 py-1 text-xs font-mono bg-red-900/60 text-red-300 rounded-2xl flex items-center justify-center min-w-[28px] h-7">0/3</div>
+            </div>
+            <div id="oven-slots" class="grid grid-cols-3 gap-3"></div>
+        </div>
+        <!-- SERVE COUNTER -->
+        <div class="xl:col-span-12 bg-zinc-900 border border-white/10 rounded-3xl p-5 station-card">
+            <div class="flex items-center justify-between mb-4">
+                <div><h2 class="section-header text-2xl flex items-center gap-x-2"><i class="fa-solid fa-concierge-bell"></i><span>Serve Counter</span></h2><p class="text-xs text-white/50">Deliver perfect pizzas for big tips</p></div>
+                <div id="ready-count" class="px-3 py-1 text-xs font-mono bg-emerald-900/60 text-emerald-300 rounded-2xl flex items-center justify-center min-w-[28px] h-7">0 ready</div>
+            </div>
+            <div id="ready-pizzas" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-3 min-h-[110px]"></div>
+        </div>
+    </div>
+</div>
+<div id="toast-container" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-2"></div>
+<div id="shop-modal" onclick="if(event.target.id==='shop-modal')hideShop()" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[200] flex items-center justify-center p-6">
+    <div onclick="event.stopImmediatePropagation()" class="bg-zinc-900 border border-white/10 rounded-3xl w-full max-w-lg overflow-hidden">
+        <div class="p-6 border-b border-white/10 flex items-center justify-between">
+            <div>
+                <h2 class="text-2xl font-bold flex items-center gap-x-2"><i class="fa-solid fa-store text-orange-400"></i> Shop</h2>
+                <p class="text-sm text-white/50">Upgrade your pizzeria</p>
+            </div>
+            <button onclick="hideShop()" class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="shop-content" class="p-6 space-y-4 max-h-[60vh] overflow-y-auto custom-scroll"></div>
+    </div>
+</div>
+
+<!-- Day End Modal -->
+<div id="day-end-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[200] flex items-center justify-center p-6">
+    <div class="bg-zinc-900 border border-white/10 rounded-3xl w-full max-w-md overflow-hidden">
+        <div class="p-6 text-center">
+            <div class="w-20 h-20 mx-auto mb-4 bg-gradient-to-br from-orange-600 to-red-600 rounded-full flex items-center justify-center">
+                <i class="fa-solid fa-moon text-4xl text-white"></i>
+            </div>
+            <h2 class="text-3xl font-bold mb-2">Day <span id="day-end-num">1</span> Complete!</h2>
+            <div class="space-y-3 my-6 text-left bg-zinc-950 rounded-2xl p-4">
+                <div class="flex justify-between"><span class="text-white/60">Customers Served</span><span id="day-end-customers" class="font-semibold">0</span></div>
+                <div class="flex justify-between"><span class="text-white/60">Average Score</span><span id="day-end-avg" class="font-semibold">--</span></div>
+                <div class="flex justify-between"><span class="text-white/60">Earnings</span><span id="day-end-earnings" class="font-semibold text-emerald-400">$0</span></div>
+                <div class="flex justify-between"><span class="text-white/60">Reputation Change</span><span id="day-end-rep" class="font-semibold">0</span></div>
+            </div>
+            <button onclick="startNextDay()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 font-semibold text-lg shadow-lg">
+                Start Day <span id="next-day-num">2</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Tailwind initialization
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = { theme: { extend: { fontFamily: { playfair: ['Playfair Display', 'serif'] } } } };
+        }
+    });
+
+    // === GAME DATA ===
+    const CRUSTS = [
+        {id:'thin', name:'Thin Crust', emoji:'🫓', bakeTime:8500, desc:'Crispy & fast'},
+        {id:'hand', name:'Hand-Tossed', emoji:'🍕', bakeTime:10500, desc:'Classic chewy'},
+        {id:'thick', name:'Thick Crust', emoji:'🫓', bakeTime:12500, desc:'Hearty & filling'},
+        {id:'stuffed', name:'Stuffed Crust', emoji:'🧀', bakeTime:14500, desc:'Cheesy surprise'}
+    ];
+    const SAUCES = [
+        {id:'tomato', name:'Classic Tomato', emoji:'🍅', color:'#9f2a1e'},
+        {id:'alfredo', name:'Creamy Alfredo', emoji:'🥛', color:'#f4e9c8'},
+        {id:'bbq', name:'Smoky BBQ', emoji:'🔥', color:'#5c3317'},
+        {id:'pesto', name:'Zesty Pesto', emoji:'🌿', color:'#3d6b3d'}
+    ];
+    const CHEESES = [
+        {id:'mozzarella', name:'Fresh Mozzarella', emoji:'🧀', color:'#fff8e7'},
+        {id:'cheddar', name:'Sharp Cheddar', emoji:'🟠', color:'#f4a460'},
+        {id:'parmesan', name:'Aged Parmesan', emoji:'🟡', color:'#e8d5a3'}
+    ];
+    const TOPPINGS = [
+        {id:'pepperoni', name:'Pepperoni', emoji:'🍕'},
+        {id:'sausage', name:'Italian Sausage', emoji:'🌭'},
+        {id:'mushrooms', name:'Mushrooms', emoji:'🍄'},
+        {id:'onions', name:'Red Onions', emoji:'🧅'},
+        {id:'peppers', name:'Green Peppers', emoji:'🫑'},
+        {id:'olives', name:'Black Olives', emoji:'🫒'},
+        {id:'pineapple', name:'Pineapple', emoji:'🍍'},
+        {id:'ham', name:'Smoked Ham', emoji:'🍖'},
+        {id:'bacon', name:'Crispy Bacon', emoji:'🥓'},
+        {id:'chicken', name:'Grilled Chicken', emoji:'🍗'},
+        {id:'spinach', name:'Fresh Spinach', emoji:'🥬'},
+        {id:'tomatoes', name:'Cherry Tomatoes', emoji:'🍅'},
+        {id:'jalapenos', name:'Jalapeños', emoji:'🌶️'},
+        {id:'garlic', name:'Roasted Garlic', emoji:'🧄'},
+        {id:'basil', name:'Fresh Basil', emoji:'🌿'}
+    ];
+    const CUSTOMER_NAMES = ["Mario Rossi","Isabella Bianchi","Tony Moretti","Sophia Romano","Luca Esposito","Emma Conti","Giovanni Ricci","Mia Greco","Alessandro Marino","Olivia Ferrari","Marco Lombardi","Ava Moretti","Lorenzo Russo","Mia Romano","Matteo Conti","Luna Bianchi"];
+
+    // === GAME STATE ===
+    let gameState = {
+        money: 245,
+        day: 1,
+        reputation: 78,
+        paused: false,
+        customersServedToday: 0,
+        totalScoreToday: 0,
+        activeOrders: [],
+        ovenSlots: [null, null, null],
+        currentEditingId: null,
+        lastSpawn: Date.now(),
+        upgrades: {
+            ovenSpeed: 1.0,
+            ovenSlots: 3,
+            unlockedToppings: 9
+        },
+        totalEarned: 245,
+        dayStartMoney: 245
+    };
+
+    let gameInterval = null;
+    let lastUpdate = Date.now();
+
+    // === HELPERS ===
+    function formatMoney(a) { return '$' + a.toLocaleString(); }
+    function clamp(v, m, M) { return Math.max(m, Math.min(M, v)); }
+
+    function showToast(m, t = 'success') {
+        const c = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        let icon = 'fa-check-circle', bg = 'bg-emerald-600';
+        if (t === 'error') { icon = 'fa-exclamation-circle'; bg = 'bg-red-600'; }
+        if (t === 'info') { icon = 'fa-info-circle'; bg = 'bg-blue-600'; }
+        toast.className = `toast flex items-center gap-x-3 px-5 py-3.5 rounded-2xl shadow-2xl text-sm max-w-[320px] ${bg} text-white border border-white/20`;
+        toast.innerHTML = `<i class="fa-solid ${icon} text-lg"></i><div class="flex-1">${m}</div>`;
+        c.appendChild(toast);
+        setTimeout(() => {
+            toast.style.transition = 'all 0.25s ease';
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 200);
+        }, 3200);
+    }
+
+    function getIngredientById(list, id) {
+        return list.find(item => item.id === id);
+    }
+
+    function getBakeDuration(crustId) {
+        const crust = getIngredientById(CRUSTS, crustId);
+        return crust ? Math.floor(crust.bakeTime / gameState.upgrades.ovenSpeed) : 10000;
+    }
+
+    function generateRandomOrder() {
+        const crust = CRUSTS[Math.floor(Math.random() * CRUSTS.length)].id;
+        const sauce = SAUCES[Math.floor(Math.random() * SAUCES.length)].id;
+        const cheese = CHEESES[Math.floor(Math.random() * CHEESES.length)].id;
+        let toppings = [];
+        const num = 2 + Math.floor(Math.random() * 4);
+        const avail = TOPPINGS.slice(0, gameState.upgrades.unlockedToppings);
+        const shuffled = [...avail].sort(() => Math.random() - 0.5);
+        for (let i = 0; i < num && i < shuffled.length; i++) {
+            toppings.push(shuffled[i].id);
+        }
+        return { crust, sauce, cheese, toppings };
+    }
+
+    function createNewCustomer() {
+        const name = CUSTOMER_NAMES[Math.floor(Math.random() * CUSTOMER_NAMES.length)];
+        const ordered = generateRandomOrder();
+        return {
+            id: 'ord_' + Date.now() + Math.random().toString(36).substr(2, 6),
+            customer: { name },
+            ordered,
+            built: { crust: null, sauce: null, cheese: null, toppings: [] },
+            status: 'new',
+            startTime: Date.now(),
+            patience: 90 + Math.random() * 50,
+            bakeStartTime: null,
+            bakeDuration: null,
+            bakeQuality: null,
+            matchScore: null
+        };
+    }
+
+    // === GAME LOOP ===
+    function gameLoop() {
+        if (gameState.paused) return;
+        const now = Date.now();
+        const delta = now - lastUpdate;
+        lastUpdate = now;
+
+        // Spawn new customers
+        const queueOrders = gameState.activeOrders.filter(o => o.status === 'new');
+        if (queueOrders.length < 5 && now - gameState.lastSpawn > (4000 + Math.random() * 3000 - Math.min(gameState.day * 100, 1500))) {
+            gameState.activeOrders.push(createNewCustomer());
+            gameState.lastSpawn = now;
+        }
+
+        // Patience drain for queue & prep
+        gameState.activeOrders.forEach(order => {
+            if (order.status === 'new' || order.status === 'building') {
+                const elapsed = (now - order.startTime) / 1000;
+                const remaining = order.patience - elapsed;
+                if (remaining <= 0) {
+                    // Customer leaves angry
+                    gameState.activeOrders = gameState.activeOrders.filter(o => o.id !== order.id);
+                    gameState.reputation = clamp(gameState.reputation - 8, 0, 100);
+                    showToast(`${order.customer.name} left angry! -8 REP`, 'error');
+                    if (gameState.currentEditingId === order.id) {
+                        gameState.currentEditingId = null;
+                    }
+                }
+            }
+        });
+
+        // Oven baking progress
+        gameState.ovenSlots.forEach((slot, idx) => {
+            if (slot && slot.status === 'baking') {
+                const elapsed = now - slot.bakeStartTime;
+                if (elapsed >= slot.bakeDuration) {
+                    // Determine quality based on timing
+                    const overbake = elapsed - slot.bakeDuration;
+                    let quality = 100;
+                    if (overbake > 4000) quality = 40;
+                    else if (overbake > 2000) quality = 70;
+                    else if (overbake > 800) quality = 85;
+                    else quality = 100;
+                    slot.bakeQuality = quality;
+                    slot.status = 'ready';
+                    showToast(`Pizza ready! Quality: ${quality}%`, quality >= 90 ? 'success' : 'info');
+                }
+            }
+        });
+
+        updateAllUI();
+    }
+
+    // === UI UPDATES ===
+    function updateAllUI() {
+        updateStatsUI();
+        updateQueueUI();
+        updatePrepUI();
+        updateOvenUI();
+        updateReadyUI();
+    }
+
+    function updateStatsUI() {
+        document.getElementById('day-display').textContent = gameState.day;
+        document.getElementById('money-display').textContent = formatMoney(gameState.money);
+        document.getElementById('rep-display').textContent = Math.floor(gameState.reputation);
+        document.getElementById('rep-bar').style.width = `${clamp(gameState.reputation, 0, 100)}%`;
+        document.getElementById('customers-today').textContent = `${gameState.customersServedToday} served today`;
+        const avg = gameState.customersServedToday > 0 
+            ? Math.round(gameState.totalScoreToday / gameState.customersServedToday) 
+            : '--';
+        document.getElementById('avg-score').textContent = `Avg Score: ${avg}`;
+    }
+
+    function updateQueueUI() {
+        const container = document.getElementById('queue-list');
+        const countEl = document.getElementById('queue-count');
+        const queueOrders = gameState.activeOrders.filter(o => o.status === 'new');
+        countEl.textContent = `${queueOrders.length}/5`;
+        container.innerHTML = '';
+
+        if (queueOrders.length === 0) {
+            container.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-40 text-white/30">
+                    <i class="fa-solid fa-user-slash text-3xl mb-2"></i>
+                    <p class="text-sm">No customers waiting</p>
+                </div>`;
+            return;
+        }
+
+        queueOrders.forEach(order => {
+            const elapsed = (Date.now() - order.startTime) / 1000;
+            const patienceLeft = Math.max(0, order.patience - elapsed);
+            const patiencePct = (patienceLeft / order.patience) * 100;
+            let patienceColor = 'bg-emerald-500';
+            if (patiencePct < 40) patienceColor = 'bg-red-500';
+            else if (patiencePct < 70) patienceColor = 'bg-amber-500';
+
+            const crust = getIngredientById(CRUSTS, order.ordered.crust);
+            const sauce = getIngredientById(SAUCES, order.ordered.sauce);
+            const cheese = getIngredientById(CHEESES, order.ordered.cheese);
+            const tops = order.ordered.toppings.map(t => getIngredientById(TOPPINGS, t)?.emoji || '').join('');
+
+            const card = document.createElement('div');
+            card.className = 'order-card bg-zinc-800 border border-white/10 hover:border-orange-600/40 rounded-2xl p-4 cursor-pointer transition-all';
+            card.innerHTML = `
+                <div class="flex items-start justify-between mb-2">
+                    <div>
+                        <div class="font-semibold text-sm">${order.customer.name}</div>
+                        <div class="text-xs text-white/50 mt-0.5">${crust?.emoji} ${sauce?.emoji} ${cheese?.emoji} ${tops}</div>
+                    </div>
+                    <div class="text-xs text-white/40">${Math.ceil(patienceLeft)}s</div>
+                </div>
+                <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mb-3">
+                    <div class="patience-bar h-full ${patienceColor}" style="width:${patiencePct}%"></div>
+                </div>
+                <button onclick="takeOrder('${order.id}')" class="w-full py-2.5 rounded-xl bg-orange-600/80 hover:bg-orange-500 text-sm font-medium transition-colors">
+                    Take Order
+                </button>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function takeOrder(orderId) {
+        const order = gameState.activeOrders.find(o => o.id === orderId);
+        if (!order || order.status !== 'new') return;
+        order.status = 'building';
+        order.startTime = Date.now(); // reset patience timer for prep
+        gameState.currentEditingId = orderId;
+        showToast(`Building for ${order.customer.name}`);
+        updateAllUI();
+    }
+
+    function updatePrepUI() {
+        const ticketsEl = document.getElementById('prep-tickets');
+        const builderEl = document.getElementById('builder-area');
+        const noTicketEl = document.getElementById('no-ticket-selected');
+        const prepCount = document.getElementById('prep-count');
+
+        const buildingOrders = gameState.activeOrders.filter(o => o.status === 'building');
+        prepCount.textContent = buildingOrders.length;
+
+        ticketsEl.innerHTML = '';
+        buildingOrders.forEach(order => {
+            const isActive = gameState.currentEditingId === order.id;
+            const btn = document.createElement('button');
+            btn.className = `px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${isActive ? 'bg-amber-600 border-amber-500 text-white' : 'bg-zinc-800 border-white/10 hover:border-amber-500/50'}`;
+            btn.textContent = order.customer.name.split(' ')[0];
+            btn.onclick = () => {
+                gameState.currentEditingId = order.id;
+                updatePrepUI();
+            };
+            ticketsEl.appendChild(btn);
+        });
+
+        if (gameState.currentEditingId) {
+            const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
+            if (order && order.status === 'building') {
+                builderEl.classList.remove('hidden');
+                noTicketEl.classList.add('hidden');
+                renderBuilder(order);
+            } else {
+                builderEl.classList.add('hidden');
+                noTicketEl.classList.remove('hidden');
+            }
+        } else {
+            builderEl.classList.add('hidden');
+            noTicketEl.classList.remove('hidden');
+        }
+    }
+
+    function renderBuilder(order) {
+        const builderEl = document.getElementById('builder-area');
+        const crust = getIngredientById(CRUSTS, order.ordered.crust);
+        const sauce = getIngredientById(SAUCES, order.ordered.sauce);
+        const cheese = getIngredientById(CHEESES, order.ordered.cheese);
+
+        builderEl.innerHTML = `
+            <div class="flex flex-col lg:flex-row gap-4">
+                <!-- Pizza Visual -->
+                <div class="flex-shrink-0 flex flex-col items-center">
+                    <div id="pizza-visual-container" class="w-36 h-36 rounded-full pizza-visual bg-amber-900 flex items-center justify-center relative overflow-hidden mb-3">
+                        ${renderPizzaLayers(order.built)}
+                    </div>
+                    <div class="text-xs text-white/50 text-center">
+                        Order: ${crust?.emoji} ${sauce?.emoji} ${cheese?.emoji}<br>
+                        ${order.ordered.toppings.map(t => getIngredientById(TOPPINGS, t)?.emoji || '').join(' ')}
+                    </div>
+                </div>
+                
+                <!-- Controls -->
+                <div class="flex-1 space-y-3">
+                    <!-- Crust -->
+                    <div>
+                        <div class="text-xs text-white/50 mb-1.5 font-medium">CRUST</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${CRUSTS.map(c => `
+                                <button onclick="selectIngredient('crust','${c.id}')" 
+                                    class="ingredient-btn px-2.5 py-1.5 rounded-lg text-xs border border-white/10 bg-zinc-800 hover:bg-zinc-700 ${order.built.crust === c.id ? 'selected' : ''}">
+                                    ${c.emoji} ${c.name}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <!-- Sauce -->
+                    <div>
+                        <div class="text-xs text-white/50 mb-1.5 font-medium">SAUCE</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${SAUCES.map(s => `
+                                <button onclick="selectIngredient('sauce','${s.id}')" 
+                                    class="ingredient-btn px-2.5 py-1.5 rounded-lg text-xs border border-white/10 bg-zinc-800 hover:bg-zinc-700 ${order.built.sauce === s.id ? 'selected' : ''}">
+                                    ${s.emoji} ${s.name}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <!-- Cheese -->
+                    <div>
+                        <div class="text-xs text-white/50 mb-1.5 font-medium">CHEESE</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${CHEESES.map(c => `
+                                <button onclick="selectIngredient('cheese','${c.id}')" 
+                                    class="ingredient-btn px-2.5 py-1.5 rounded-lg text-xs border border-white/10 bg-zinc-800 hover:bg-zinc-700 ${order.built.cheese === c.id ? 'selected' : ''}">
+                                    ${c.emoji} ${c.name}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <!-- Toppings -->
+                    <div>
+                        <div class="text-xs text-white/50 mb-1.5 font-medium">TOPPINGS (click to toggle)</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${TOPPINGS.slice(0, gameState.upgrades.unlockedToppings).map(t => `
+                                <button onclick="toggleTopping('${t.id}')" 
+                                    class="ingredient-btn px-2.5 py-1.5 rounded-lg text-xs border border-white/10 bg-zinc-800 hover:bg-zinc-700 ${order.built.toppings.includes(t.id) ? 'selected' : ''}">
+                                    ${t.emoji} ${t.name}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="flex gap-2 pt-2">
+                        <button onclick="sendToOven()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 font-semibold text-sm flex items-center justify-center gap-x-2">
+                            <i class="fa-solid fa-fire"></i> Send to Oven
+                        </button>
+                        <button onclick="clearBuilt()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm">
+                            Clear
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderPizzaLayers(built) {
+        let html = '';
+        // Base crust
+        html += `<div class="absolute inset-2 rounded-full bg-amber-700"></div>`;
+        if (built.sauce) {
+            const s = getIngredientById(SAUCES, built.sauce);
+            html += `<div class="absolute inset-4 rounded-full" style="background:${s?.color || '#9f2a1e'}"></div>`;
+        }
+        if (built.cheese) {
+            const c = getIngredientById(CHEESES, built.cheese);
+            html += `<div class="absolute inset-5 rounded-full opacity-90" style="background:${c?.color || '#fff8e7'}"></div>`;
+        }
+        // Toppings as emojis scattered
+        if (built.toppings && built.toppings.length > 0) {
+            built.toppings.forEach((tid, i) => {
+                const t = getIngredientById(TOPPINGS, tid);
+                const angle = (i / built.toppings.length) * 360;
+                const r = 28 + (i % 3) * 8;
+                const x = 50 + r * Math.cos(angle * Math.PI / 180);
+                const y = 50 + r * Math.sin(angle * Math.PI / 180);
+                html += `<span class="absolute text-lg pizza-emoji" style="left:${x}%;top:${y}%;transform:translate(-50%,-50%)">${t?.emoji || '•'}</span>`;
+            });
+        }
+        if (!built.crust && !built.sauce && !built.cheese && (!built.toppings || built.toppings.length === 0)) {
+            html += `<div class="absolute inset-0 flex items-center justify-center text-white/30 text-sm">Empty</div>`;
+        }
+        return html;
+    }
+
+    function selectIngredient(type, id) {
+        const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
+        if (!order) return;
+        order.built[type] = id;
+        updatePrepUI();
+    }
+
+    function toggleTopping(id) {
+        const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
+        if (!order) return;
+        const idx = order.built.toppings.indexOf(id);
+        if (idx >= 0) {
+            order.built.toppings.splice(idx, 1);
+        } else {
+            order.built.toppings.push(id);
+        }
+        updatePrepUI();
+    }
+
+    function clearBuilt() {
+        const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
+        if (!order) return;
+        order.built = { crust: null, sauce: null, cheese: null, toppings: [] };
+        updatePrepUI();
+    }
+
+    function sendToOven() {
+        const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
+        if (!order) return;
+        if (!order.built.crust || !order.built.sauce || !order.built.cheese) {
+            showToast('Need crust, sauce & cheese!', 'error');
+            return;
+        }
+
+        // Find free oven slot
+        const freeIdx = gameState.ovenSlots.findIndex(s => s === null);
+        if (freeIdx === -1) {
+            showToast('Oven is full!', 'error');
+            return;
+        }
+
+        order.status = 'baking';
+        order.bakeStartTime = Date.now();
+        order.bakeDuration = getBakeDuration(order.built.crust);
+        gameState.ovenSlots[freeIdx] = order;
+        gameState.currentEditingId = null;
+        showToast(`Pizza in oven! ~${Math.round(order.bakeDuration / 1000)}s`);
+        updateAllUI();
+    }
+
+    function updateOvenUI() {
+        const container = document.getElementById('oven-slots');
+        const countEl = document.getElementById('oven-count');
+        const used = gameState.ovenSlots.filter(s => s !== null).length;
+        countEl.textContent = `${used}/${gameState.upgrades.ovenSlots}`;
+
+        // Ensure slots array matches upgrade
+        while (gameState.ovenSlots.length < gameState.upgrades.ovenSlots) {
+            gameState.ovenSlots.push(null);
+        }
+        while (gameState.ovenSlots.length > gameState.upgrades.ovenSlots) {
+            // Don't remove if occupied
+            if (gameState.ovenSlots[gameState.ovenSlots.length - 1] === null) {
+                gameState.ovenSlots.pop();
+            } else break;
+        }
+
+        container.innerHTML = '';
+        container.className = `grid gap-3`;
+        container.style.gridTemplateColumns = `repeat(${Math.min(gameState.upgrades.ovenSlots, 4)}, minmax(0, 1fr))`;
+
+        for (let i = 0; i < gameState.upgrades.ovenSlots; i++) {
+            const slot = gameState.ovenSlots[i];
+            const div = document.createElement('div');
+            div.className = 'bg-zinc-950 border border-white/10 rounded-2xl p-3 min-h-[140px] flex flex-col';
+
+            if (!slot) {
+                div.innerHTML = `
+                    <div class="flex-1 flex flex-col items-center justify-center text-white/20">
+                        <i class="fa-solid fa-fire-burner text-2xl mb-1"></i>
+                        <span class="text-xs">Empty</span>
+                    </div>`;
+            } else {
+                const elapsed = Date.now() - slot.bakeStartTime;
+                const pct = Math.min(100, (elapsed / slot.bakeDuration) * 100);
+                const remaining = Math.max(0, Math.ceil((slot.bakeDuration - elapsed) / 1000));
+                const isReady = slot.status === 'ready';
+
+                let statusHtml = '';
+                if (isReady) {
+                    statusHtml = `
+                        <div class="text-center">
+                            <div class="text-emerald-400 font-semibold text-sm mb-1">READY!</div>
+                            <div class="text-xs text-white/50 mb-2">Quality: ${slot.bakeQuality}%</div>
+                            <button onclick="takeOutPizza(${i})" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-medium">
+                                Take Out
+                            </button>
+                        </div>`;
+                } else {
+                    statusHtml = `
+                        <div class="text-center">
+                            <div class="text-orange-400 font-mono text-lg mb-1">${remaining}s</div>
+                            <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden mb-2">
+                                <div class="bake-progress h-full bg-gradient-to-r from-orange-500 to-red-500" style="width:${pct}%"></div>
+                            </div>
+                            <div class="text-xs text-white/40">Baking...</div>
+                        </div>`;
+                }
+
+                div.innerHTML = `
+                    <div class="text-xs text-white/50 mb-2 truncate">${slot.customer.name}</div>
+                    <div class="flex-1 flex items-center justify-center">
+                        <div class="w-16 h-16 rounded-full pizza-visual bg-amber-800 flex items-center justify-center text-2xl">
+                            🍕
+                        </div>
+                    </div>
+                    ${statusHtml}
+                `;
+            }
+            container.appendChild(div);
+        }
+    }
+
+    function takeOutPizza(slotIndex) {
+        const order = gameState.ovenSlots[slotIndex];
+        if (!order || order.status !== 'ready') return;
+        order.status = 'ready_to_serve';
+        gameState.ovenSlots[slotIndex] = null;
+        showToast(`Pizza ready to serve!`);
+        updateAllUI();
+    }
+
+    function updateReadyUI() {
+        const container = document.getElementById('ready-pizzas');
+        const countEl = document.getElementById('ready-count');
+        const readyOrders = gameState.activeOrders.filter(o => o.status === 'ready_to_serve');
+        countEl.textContent = `${readyOrders.length} ready`;
+
+        container.innerHTML = '';
+        if (readyOrders.length === 0) {
+            container.innerHTML = `
+                <div class="col-span-full flex items-center justify-center h-24 text-white/30 text-sm">
+                    No pizzas ready to serve
+                </div>`;
+            return;
+        }
+
+        readyOrders.forEach(order => {
+            const match = calculateMatchScore(order);
+            const quality = order.bakeQuality || 80;
+            const card = document.createElement('div');
+            card.className = 'bg-zinc-800 border border-white/10 rounded-2xl p-3 flex flex-col';
+            card.innerHTML = `
+                <div class="text-xs font-medium truncate mb-1">${order.customer.name}</div>
+                <div class="flex-1 flex items-center justify-center my-2">
+                    <div class="w-14 h-14 rounded-full pizza-visual bg-amber-800 flex items-center justify-center text-xl">
+                        🍕
+                    </div>
+                </div>
+                <div class="text-xs text-white/50 mb-2 text-center">
+                    Match: ${match}% · Bake: ${quality}%
+                </div>
+                <button onclick="servePizza('${order.id}')" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold">
+                    Serve
+                </button>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function calculateMatchScore(order) {
+        let score = 0;
+        let total = 0;
+
+        // Crust, sauce, cheese: 20 each
+        if (order.built.crust === order.ordered.crust) score += 20;
+        total += 20;
+        if (order.built.sauce === order.ordered.sauce) score += 20;
+        total += 20;
+        if (order.built.cheese === order.ordered.cheese) score += 20;
+        total += 20;
+
+        // Toppings: remaining 40 points
+        const orderedTops = new Set(order.ordered.toppings);
+        const builtTops = new Set(order.built.toppings);
+        const correct = [...builtTops].filter(t => orderedTops.has(t)).length;
+        const extra = [...builtTops].filter(t => !orderedTops.has(t)).length;
+        const missing = [...orderedTops].filter(t => !builtTops.has(t)).length;
+
+        let topScore = 40;
+        if (orderedTops.size > 0) {
+            topScore = Math.max(0, 40 * (correct / orderedTops.size) - extra * 5 - missing * 3);
+        } else if (builtTops.size === 0) {
+            topScore = 40;
+        } else {
+            topScore = Math.max(0, 40 - extra * 8);
+        }
+        score += topScore;
+        total += 40;
+
+        return Math.round(clamp(score, 0, 100));
+    }
+
+    function servePizza(orderId) {
+        const order = gameState.activeOrders.find(o => o.id === orderId);
+        if (!order || order.status !== 'ready_to_serve') return;
+
+        const match = calculateMatchScore(order);
+        const quality = order.bakeQuality || 80;
+        const finalScore = Math.round((match * 0.6) + (quality * 0.4));
+
+        // Base pay
+        let pay = 12 + order.ordered.toppings.length * 2;
+        // Score multiplier
+        pay = Math.round(pay * (0.5 + finalScore / 100));
+        // Reputation bonus
+        if (finalScore >= 90) pay = Math.round(pay * 1.3);
+        else if (finalScore >= 75) pay = Math.round(pay * 1.1);
+
+        // Tip based on score
+        const tip = Math.round(pay * (finalScore / 100) * 0.4);
+
+        const totalEarn = pay + tip;
+        gameState.money += totalEarn;
+        gameState.totalEarned += totalEarn;
+        gameState.customersServedToday++;
+        gameState.totalScoreToday += finalScore;
+
+        // Reputation change
+        let repChange = 0;
+        if (finalScore >= 95) repChange = 4;
+        else if (finalScore >= 85) repChange = 2;
+        else if (finalScore >= 70) repChange = 1;
+        else if (finalScore >= 50) repChange = -1;
+        else repChange = -4;
+        gameState.reputation = clamp(gameState.reputation + repChange, 0, 100);
+
+        // Remove order
+        gameState.activeOrders = gameState.activeOrders.filter(o => o.id !== orderId);
+
+        const msg = finalScore >= 90 
+            ? `Perfect! +${formatMoney(totalEarn)} (tip ${formatMoney(tip)})` 
+            : `Served! +${formatMoney(totalEarn)} · Score ${finalScore}`;
+        showToast(msg, finalScore >= 70 ? 'success' : 'info');
+        updateAllUI();
+    }
+
+    // === SHOP ===
+    function showShop() {
+        const modal = document.getElementById('shop-modal');
+        const content = document.getElementById('shop-content');
+        modal.classList.remove('hidden');
+
+        const upgrades = [
+            {
+                id: 'ovenSpeed',
+                name: 'Faster Ovens',
+                desc: 'Bake 20% faster',
+                cost: 180,
+                current: gameState.upgrades.ovenSpeed,
+                max: 2.0,
+                step: 0.2,
+                icon: 'fa-gauge-high'
+            },
+            {
+                id: 'ovenSlots',
+                name: 'Extra Oven Slot',
+                desc: 'Add one more oven slot',
+                cost: 250,
+                current: gameState.upgrades.ovenSlots,
+                max: 5,
+                step: 1,
+                icon: 'fa-fire-burner'
+            },
+            {
+                id: 'unlockedToppings',
+                name: 'New Toppings',
+                desc: 'Unlock more topping options',
+                cost: 120,
+                current: gameState.upgrades.unlockedToppings,
+                max: TOPPINGS.length,
+                step: 2,
+                icon: 'fa-pepper-hot'
+            }
+        ];
+
+        content.innerHTML = upgrades.map(u => {
+            const canBuy = gameState.money >= u.cost && u.current < u.max;
+            const isMax = u.current >= u.max;
+            return `
+                <div class="bg-zinc-950 border border-white/10 rounded-2xl p-4 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-orange-900/40 flex items-center justify-center text-orange-400">
+                        <i class="fa-solid ${u.icon} text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <div class="font-semibold">${u.name}</div>
+                        <div class="text-xs text-white/50">${u.desc}</div>
+                        <div class="text-xs mt-1 text-white/40">
+                            Current: ${u.id === 'ovenSpeed' ? (u.current * 100).toFixed(0) + '%' : u.current}
+                            ${isMax ? ' (MAX)' : ''}
+                        </div>
+                    </div>
+                    <button onclick="buyUpgrade('${u.id}', ${u.cost}, ${u.step})" 
+                        class="px-4 py-2 rounded-xl text-sm font-medium ${canBuy ? 'bg-orange-600 hover:bg-orange-500' : 'bg-white/5 text-white/30 cursor-not-allowed'}"
+                        ${!canBuy ? 'disabled' : ''}>
+                        ${isMax ? 'MAX' : formatMoney(u.cost)}
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function hideShop() {
+        document.getElementById('shop-modal').classList.add('hidden');
+    }
+
+    function buyUpgrade(id, cost, step) {
+        if (gameState.money < cost) {
+            showToast('Not enough cash!', 'error');
+            return;
+        }
+        const u = gameState.upgrades;
+        if (id === 'ovenSpeed' && u.ovenSpeed < 2.0) {
+            u.ovenSpeed = Math.min(2.0, +(u.ovenSpeed + step).toFixed(1));
+            gameState.money -= cost;
+            showToast('Oven speed increased!');
+        } else if (id === 'ovenSlots' && u.ovenSlots < 5) {
+            u.ovenSlots += step;
+            gameState.money -= cost;
+            // Expand slots array
+            while (gameState.ovenSlots.length < u.ovenSlots) {
+                gameState.ovenSlots.push(null);
+            }
+            showToast('New oven slot unlocked!');
+        } else if (id === 'unlockedToppings' && u.unlockedToppings < TOPPINGS.length) {
+            u.unlockedToppings = Math.min(TOPPINGS.length, u.unlockedToppings + step);
+            gameState.money -= cost;
+            showToast('New toppings unlocked!');
+        } else {
+            showToast('Already maxed!', 'error');
+            return;
+        }
+        showShop(); // refresh
+        updateAllUI();
+    }
+
+    // === DAY MANAGEMENT ===
+    function endDay() {
+        if (gameState.paused) {
+            showToast('Unpause first', 'error');
+            return;
+        }
+        // Clear remaining customers with small penalty
+        const remaining = gameState.activeOrders.length;
+        if (remaining > 0) {
+            gameState.reputation = clamp(gameState.reputation - remaining * 2, 0, 100);
+            gameState.activeOrders = [];
+            gameState.ovenSlots = gameState.ovenSlots.map(() => null);
+            gameState.currentEditingId = null;
+        }
+
+        const earnings = gameState.money - gameState.dayStartMoney;
+        const avg = gameState.customersServedToday > 0 
+            ? Math.round(gameState.totalScoreToday / gameState.customersServedToday) 
+            : 0;
+
+        document.getElementById('day-end-num').textContent = gameState.day;
+        document.getElementById('day-end-customers').textContent = gameState.customersServedToday;
+        document.getElementById('day-end-avg').textContent = avg || '--';
+        document.getElementById('day-end-earnings').textContent = formatMoney(earnings);
+        document.getElementById('day-end-rep').textContent = (gameState.reputation - 78 > 0 ? '+' : '') + Math.round(gameState.reputation - 78); // rough
+        document.getElementById('next-day-num').textContent = gameState.day + 1;
+        document.getElementById('day-end-modal').classList.remove('hidden');
+        gameState.paused = true;
+    }
+
+    function startNextDay() {
+        document.getElementById('day-end-modal').classList.add('hidden');
+        gameState.day++;
+        gameState.customersServedToday = 0;
+        gameState.totalScoreToday = 0;
+        gameState.dayStartMoney = gameState.money;
+        gameState.paused = false;
+        gameState.lastSpawn = Date.now();
+        document.getElementById('pause-text').textContent = 'Pause';
+        showToast(`Day ${gameState.day} started! Good luck!`);
+        updateAllUI();
+    }
+
+    function pauseGame() {
+        gameState.paused = !gameState.paused;
+        document.getElementById('pause-text').innerHTML = gameState.paused 
+            ? '<i class="fa-solid fa-play mr-1.5"></i>Resume' 
+            : 'Pause';
+        showToast(gameState.paused ? 'Game paused' : 'Game resumed', 'info');
+    }
+
+    function startGame() {
+        gameInterval = setInterval(gameLoop, 150);
+        updateAllUI();
+        // Spawn first customer soon
+        setTimeout(() => {
+            if (gameState.activeOrders.filter(o => o.status === 'new').length === 0) {
+                gameState.activeOrders.push(createNewCustomer());
+                gameState.lastSpawn = Date.now();
+                updateAllUI();
+            }
+        }, 1500);
+    }
+
+    function initGame() {
+        startGame();
+    }
+
+    window.onload = initGame;
+</script>
+</body>
+</html>
