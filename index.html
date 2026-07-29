@@ -53,11 +53,30 @@
             transition: all 0.1s ease;
         }
        
+        .ingredient-btn {
+            min-height: 36px;
+            user-select: none;
+        }
         .ingredient-btn.selected {
-            background-color: #854d0e;
-            color: white;
-            border-color: #854d0e;
-            box-shadow: 0 0 0 3px rgba(133, 77, 14, 0.3);
+            background-color: #854d0e !important;
+            color: white !important;
+            border-color: #854d0e !important;
+            box-shadow: 0 0 0 3px rgba(133, 77, 14, 0.35);
+            transform: scale(1.03);
+        }
+        .ingredient-btn:active {
+            transform: scale(0.97);
+        }
+        /* Heat slider */
+        #heat-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #f97316;
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 6px #f97316;
         }
         .order-card {
             padding: 16px !important;
@@ -193,14 +212,46 @@
             </div>
             <div id="prep-tickets" class="flex gap-2 mb-4 flex-wrap min-h-[42px]"></div>
             <div id="builder-area" class="hidden bg-zinc-950 border border-white/10 rounded-2xl p-4"></div>
-            <div id="no-ticket-selected" class="text-center py-8 text-white/40 text-sm">Select a ticket from above to start building</div>
+            <div id="no-ticket-selected" class="text-center py-10 text-white/40 text-sm space-y-2">
+                <div class="text-3xl mb-2">🍕</div>
+                <div>Select a ticket from the Queue (left) then click it here to start building</div>
+                <div class="text-xs text-white/30">Tip: Match the order exactly for high scores & tips</div>
+            </div>
         </div>
-        <!-- OVEN -->
+        <!-- OVEN / FURNACE -->
         <div class="xl:col-span-4 bg-zinc-900 border border-white/10 rounded-3xl p-5 station-card">
-            <div class="flex items-center justify-between mb-4">
-                <div><h2 class="section-header text-2xl flex items-center gap-x-2"><i class="fa-solid fa-fire-burner"></i><span>Oven</span></h2><p class="text-xs text-white/50">Timing is everything</p></div>
+            <div class="flex items-center justify-between mb-3">
+                <div><h2 class="section-header text-2xl flex items-center gap-x-2"><i class="fa-solid fa-fire-burner"></i><span>Furnace</span></h2><p class="text-xs text-white/50">Control the heat • Timing is everything</p></div>
                 <div id="oven-count" class="px-3 py-1 text-xs font-mono bg-red-900/60 text-red-300 rounded-2xl flex items-center justify-center min-w-[28px] h-7">0/3</div>
             </div>
+
+            <!-- Furnace visual + Heat controls -->
+            <div class="bg-zinc-950 border border-white/10 rounded-2xl p-3 mb-4">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="relative w-16 h-16 flex-shrink-0">
+                        <!-- Simple CSS furnace with animated fire -->
+                        <div class="absolute inset-0 rounded-xl bg-gradient-to-b from-zinc-700 to-zinc-900 border-2 border-orange-800/60 flex items-end justify-center overflow-hidden">
+                            <div id="furnace-fire" class="text-3xl leading-none animate-pulse" style="filter: drop-shadow(0 0 8px #f97316);">🔥</div>
+                        </div>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between text-xs mb-1">
+                            <span class="text-white/60">Heat</span>
+                            <span id="heat-display" class="font-mono text-orange-400 font-semibold">100%</span>
+                        </div>
+                        <input type="range" id="heat-slider" min="70" max="150" value="100" step="5"
+                            class="w-full h-2 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
+                            oninput="setOvenHeat(this.value)">
+                        <div class="flex justify-between text-[10px] text-white/40 mt-0.5">
+                            <span>Low</span><span>Normal</span><span>High</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-[11px] text-white/40 leading-tight">
+                    Higher heat = faster bake but risk of lower quality if you leave it too long.
+                </div>
+            </div>
+
             <div id="oven-slots" class="grid grid-cols-3 gap-3"></div>
         </div>
         <!-- SERVE COUNTER -->
@@ -314,6 +365,7 @@
             ovenSlots: 3,
             unlockedToppings: 9
         },
+        ovenHeat: 1.0, // 0.7 (low) → 1.5 (high) – affects bake speed & risk
         totalEarned: 245,
         dayStartMoney: 245
     };
@@ -348,6 +400,21 @@
     function getBakeDuration(crustId) {
         const crust = getIngredientById(CRUSTS, crustId);
         return crust ? Math.floor(crust.bakeTime / gameState.upgrades.ovenSpeed) : 10000;
+    }
+
+    function setOvenHeat(val) {
+        const heat = clamp(Number(val) / 100, 0.7, 1.5);
+        gameState.ovenHeat = heat;
+        const display = document.getElementById('heat-display');
+        if (display) display.textContent = Math.round(heat * 100) + '%';
+        // Update fire visual intensity
+        const fire = document.getElementById('furnace-fire');
+        if (fire) {
+            const scale = 0.8 + (heat - 0.7) * 0.8;
+            fire.style.transform = `scale(${scale})`;
+            fire.style.filter = `drop-shadow(0 0 ${6 + heat * 10}px #f97316)`;
+            fire.textContent = heat > 1.3 ? '🔥🔥' : heat > 1.0 ? '🔥' : '♨️';
+        }
     }
 
     function generateRandomOrder() {
@@ -418,28 +485,39 @@
             if (slot && slot.status === 'baking') {
                 const elapsed = now - slot.bakeStartTime;
                 if (elapsed >= slot.bakeDuration) {
-                    // Determine quality based on timing
+                    // Quality depends on how long past perfect + heat used
                     const overbake = elapsed - slot.bakeDuration;
+                    const heat = slot.heatUsed || 1.0;
+                    // Higher heat makes overbaking punish harder
+                    const tolerance = heat > 1.2 ? 500 : heat > 1.0 ? 900 : 1400;
                     let quality = 100;
-                    if (overbake > 4000) quality = 40;
-                    else if (overbake > 2000) quality = 70;
-                    else if (overbake > 800) quality = 85;
+                    if (overbake > tolerance * 4) quality = 35;
+                    else if (overbake > tolerance * 2) quality = 60;
+                    else if (overbake > tolerance) quality = 80;
                     else quality = 100;
+                    // Small bonus for perfect heat
+                    if (heat >= 0.95 && heat <= 1.1 && quality === 100) quality = 100;
                     slot.bakeQuality = quality;
                     slot.status = 'ready';
-                    showToast(`Pizza ready! Quality: ${quality}%`, quality >= 90 ? 'success' : 'info');
+                    showToast(`Pizza ready! Quality: ${quality}%`, quality >= 90 ? 'success' : (quality >= 70 ? 'info' : 'error'));
                 }
             }
         });
 
-        updateAllUI();
+        // Light UI update every tick (progress bars, stats, queue, oven)
+        // Full builder only refreshes on user actions to keep clicks responsive
+        updateStatsUI();
+        updateQueueUI();
+        updateOvenUI();
+        updateReadyUI();
+        updatePrepTicketsOnly(); // tickets + count only, no full builder rebuild
     }
 
     // === UI UPDATES ===
     function updateAllUI() {
         updateStatsUI();
         updateQueueUI();
-        updatePrepUI();
+        updatePrepUI(); // full including builder
         updateOvenUI();
         updateReadyUI();
     }
@@ -516,14 +594,16 @@
         updateAllUI();
     }
 
-    function updatePrepUI() {
+    function updatePrepTicketsOnly() {
         const ticketsEl = document.getElementById('prep-tickets');
-        const builderEl = document.getElementById('builder-area');
-        const noTicketEl = document.getElementById('no-ticket-selected');
         const prepCount = document.getElementById('prep-count');
-
         const buildingOrders = gameState.activeOrders.filter(o => o.status === 'building');
         prepCount.textContent = buildingOrders.length;
+
+        // Rebuild if orders changed OR active ticket changed
+        const currentIds = buildingOrders.map(o => o.id).join(',') + '|' + (gameState.currentEditingId || '');
+        if (ticketsEl.dataset.ids === currentIds) return;
+        ticketsEl.dataset.ids = currentIds;
 
         ticketsEl.innerHTML = '';
         buildingOrders.forEach(order => {
@@ -533,10 +613,17 @@
             btn.textContent = order.customer.name.split(' ')[0];
             btn.onclick = () => {
                 gameState.currentEditingId = order.id;
-                updatePrepUI();
+                updatePrepUI(); // full refresh when switching ticket
             };
             ticketsEl.appendChild(btn);
         });
+    }
+
+    function updatePrepUI() {
+        const builderEl = document.getElementById('builder-area');
+        const noTicketEl = document.getElementById('no-ticket-selected');
+
+        updatePrepTicketsOnly();
 
         if (gameState.currentEditingId) {
             const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
@@ -547,6 +634,7 @@
             } else {
                 builderEl.classList.add('hidden');
                 noTicketEl.classList.remove('hidden');
+                gameState.currentEditingId = null;
             }
         } else {
             builderEl.classList.add('hidden');
@@ -624,13 +712,25 @@
                         </div>
                     </div>
                     
-                    <div class="flex gap-2 pt-2">
-                        <button onclick="sendToOven()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 font-semibold text-sm flex items-center justify-center gap-x-2">
-                            <i class="fa-solid fa-fire"></i> Send to Oven
-                        </button>
-                        <button onclick="clearBuilt()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm">
-                            Clear
-                        </button>
+                    <div class="flex flex-col gap-2 pt-2">
+                        <div id="build-status" class="text-xs text-center ${order.built.crust && order.built.sauce && order.built.cheese ? 'text-emerald-400' : 'text-amber-400'}">
+                            ${order.built.crust && order.built.sauce && order.built.cheese 
+                                ? '✓ Ready to bake! Add toppings if you want, then send to furnace.' 
+                                : 'Select crust + sauce + cheese to continue'}
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="sendToOven()" 
+                                class="flex-1 py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-x-2 transition-all
+                                ${order.built.crust && order.built.sauce && order.built.cheese 
+                                    ? 'bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 shadow-lg shadow-orange-900/40' 
+                                    : 'bg-white/10 text-white/40 cursor-not-allowed'}"
+                                ${!(order.built.crust && order.built.sauce && order.built.cheese) ? 'disabled' : ''}>
+                                <i class="fa-solid fa-fire"></i> Send to Furnace
+                            </button>
+                            <button onclick="clearBuilt()" class="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm">
+                                Clear
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -673,14 +773,20 @@
 
     function selectIngredient(type, id) {
         const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
-        if (!order) return;
+        if (!order || order.status !== 'building') {
+            showToast('Select a ticket first!', 'error');
+            return;
+        }
         order.built[type] = id;
-        updatePrepUI();
+        updatePrepUI(); // safe now – game loop no longer fights the rebuild
     }
 
     function toggleTopping(id) {
         const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
-        if (!order) return;
+        if (!order || order.status !== 'building') {
+            showToast('Select a ticket first!', 'error');
+            return;
+        }
         const idx = order.built.toppings.indexOf(id);
         if (idx >= 0) {
             order.built.toppings.splice(idx, 1);
@@ -695,29 +801,36 @@
         if (!order) return;
         order.built = { crust: null, sauce: null, cheese: null, toppings: [] };
         updatePrepUI();
+        showToast('Cleared pizza', 'info');
     }
 
     function sendToOven() {
         const order = gameState.activeOrders.find(o => o.id === gameState.currentEditingId);
-        if (!order) return;
+        if (!order || order.status !== 'building') {
+            showToast('No pizza being built!', 'error');
+            return;
+        }
         if (!order.built.crust || !order.built.sauce || !order.built.cheese) {
-            showToast('Need crust, sauce & cheese!', 'error');
+            showToast('Need crust, sauce & cheese first!', 'error');
             return;
         }
 
         // Find free oven slot
         const freeIdx = gameState.ovenSlots.findIndex(s => s === null);
         if (freeIdx === -1) {
-            showToast('Oven is full!', 'error');
+            showToast('Oven is full! Take something out first.', 'error');
             return;
         }
 
+        // Apply current heat to bake duration
+        const heat = gameState.ovenHeat || 1.0;
         order.status = 'baking';
         order.bakeStartTime = Date.now();
-        order.bakeDuration = getBakeDuration(order.built.crust);
+        order.bakeDuration = Math.floor(getBakeDuration(order.built.crust) / heat);
+        order.heatUsed = heat;
         gameState.ovenSlots[freeIdx] = order;
         gameState.currentEditingId = null;
-        showToast(`Pizza in oven! ~${Math.round(order.bakeDuration / 1000)}s`);
+        showToast(`🔥 Pizza in the furnace! ~${Math.round(order.bakeDuration / 1000)}s @ ${Math.round(heat * 100)}% heat`);
         updateAllUI();
     }
 
@@ -1068,6 +1181,7 @@
 
     function startGame() {
         gameInterval = setInterval(gameLoop, 150);
+        setOvenHeat(100); // init furnace display
         updateAllUI();
         // Spawn first customer soon
         setTimeout(() => {
