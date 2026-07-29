@@ -257,7 +257,7 @@
         <!-- SERVE COUNTER -->
         <div class="xl:col-span-12 bg-zinc-900 border border-white/10 rounded-3xl p-5 station-card">
             <div class="flex items-center justify-between mb-4">
-                <div><h2 class="section-header text-2xl flex items-center gap-x-2"><i class="fa-solid fa-concierge-bell"></i><span>Serve Counter</span></h2><p class="text-xs text-white/50">Deliver perfect pizzas for big tips</p></div>
+                <div><h2 class="section-header text-2xl flex items-center gap-x-2"><i class="fa-solid fa-concierge-bell"></i><span>Cut & Serve</span></h2><p class="text-xs text-white/50">Cut correctly then serve for 5-star ratings & tips</p></div>
                 <div id="ready-count" class="px-3 py-1 text-xs font-mono bg-emerald-900/60 text-emerald-300 rounded-2xl flex items-center justify-center min-w-[28px] h-7">0 ready</div>
             </div>
             <div id="ready-pizzas" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-3 min-h-[110px]"></div>
@@ -417,6 +417,13 @@
         }
     }
 
+    const CUT_OPTIONS = [
+        { id: 4, label: '4 slices', emoji: '4️⃣' },
+        { id: 6, label: '6 slices', emoji: '6️⃣' },
+        { id: 8, label: '8 slices', emoji: '8️⃣' },
+        { id: 'whole', label: 'Whole (no cut)', emoji: '⭕' }
+    ];
+
     function generateRandomOrder() {
         const crust = CRUSTS[Math.floor(Math.random() * CRUSTS.length)].id;
         const sauce = SAUCES[Math.floor(Math.random() * SAUCES.length)].id;
@@ -428,7 +435,11 @@
         for (let i = 0; i < num && i < shuffled.length; i++) {
             toppings.push(shuffled[i].id);
         }
-        return { crust, sauce, cheese, toppings };
+        // Preferred cut
+        const cut = CUT_OPTIONS[Math.floor(Math.random() * CUT_OPTIONS.length)].id;
+        // Base price for receipt
+        const basePrice = 10 + toppings.length * 2 + (crust === 'stuffed' ? 3 : 0);
+        return { crust, sauce, cheese, toppings, cut, basePrice };
     }
 
     function createNewCustomer() {
@@ -438,14 +449,16 @@
             id: 'ord_' + Date.now() + Math.random().toString(36).substr(2, 6),
             customer: { name },
             ordered,
-            built: { crust: null, sauce: null, cheese: null, toppings: [] },
+            built: { crust: null, sauce: null, cheese: null, toppings: [], cut: null },
             status: 'new',
             startTime: Date.now(),
             patience: 90 + Math.random() * 50,
             bakeStartTime: null,
             bakeDuration: null,
             bakeQuality: null,
-            matchScore: null
+            matchScore: null,
+            cutScore: null,
+            stars: null
         };
     }
 
@@ -561,20 +574,35 @@
             const crust = getIngredientById(CRUSTS, order.ordered.crust);
             const sauce = getIngredientById(SAUCES, order.ordered.sauce);
             const cheese = getIngredientById(CHEESES, order.ordered.cheese);
-            const tops = order.ordered.toppings.map(t => getIngredientById(TOPPINGS, t)?.emoji || '').join('');
+            const cutOpt = CUT_OPTIONS.find(c => c.id === order.ordered.cut);
+            const topsList = order.ordered.toppings.map(t => {
+                const item = getIngredientById(TOPPINGS, t);
+                return item ? `${item.emoji} ${item.name}` : t;
+            }).join('<br>');
 
             const card = document.createElement('div');
             card.className = 'order-card bg-zinc-800 border border-white/10 hover:border-orange-600/40 rounded-2xl p-4 cursor-pointer transition-all';
             card.innerHTML = `
-                <div class="flex items-start justify-between mb-2">
-                    <div>
-                        <div class="font-semibold text-sm">${order.customer.name}</div>
-                        <div class="text-xs text-white/50 mt-0.5">${crust?.emoji} ${sauce?.emoji} ${cheese?.emoji} ${tops}</div>
-                    </div>
+                <div class="flex items-start justify-between mb-1">
+                    <div class="font-semibold text-sm">${order.customer.name}</div>
                     <div class="text-xs text-white/40">${Math.ceil(patienceLeft)}s</div>
                 </div>
-                <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mb-3">
+                <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mb-2">
                     <div class="patience-bar h-full ${patienceColor}" style="width:${patiencePct}%"></div>
+                </div>
+                <!-- Mini receipt -->
+                <div class="bg-zinc-950/80 border border-dashed border-white/20 rounded-xl p-2.5 mb-3 text-[11px] leading-relaxed font-mono">
+                    <div class="flex justify-between text-white/70 mb-1"><span>Crust</span><span>${crust?.emoji} ${crust?.name}</span></div>
+                    <div class="flex justify-between text-white/70 mb-1"><span>Sauce</span><span>${sauce?.emoji} ${sauce?.name}</span></div>
+                    <div class="flex justify-between text-white/70 mb-1"><span>Cheese</span><span>${cheese?.emoji} ${cheese?.name}</span></div>
+                    <div class="text-white/50 mt-1 mb-0.5">Toppings:</div>
+                    <div class="text-white/80 pl-1">${topsList || '—'}</div>
+                    <div class="flex justify-between text-white/70 mt-1.5 pt-1.5 border-t border-white/10">
+                        <span>Cut</span><span>${cutOpt?.emoji || ''} ${cutOpt?.label || order.ordered.cut}</span>
+                    </div>
+                    <div class="flex justify-between font-semibold text-emerald-400 mt-1">
+                        <span>Est. Price</span><span>${formatMoney(order.ordered.basePrice)}</span>
+                    </div>
                 </div>
                 <button onclick="takeOrder('${order.id}')" class="w-full py-2.5 rounded-xl bg-orange-600/80 hover:bg-orange-500 text-sm font-medium transition-colors">
                     Take Order
@@ -648,16 +676,36 @@
         const sauce = getIngredientById(SAUCES, order.ordered.sauce);
         const cheese = getIngredientById(CHEESES, order.ordered.cheese);
 
+        const cutOpt = CUT_OPTIONS.find(c => c.id === order.ordered.cut);
+        const topsReceipt = order.ordered.toppings.map(t => {
+            const item = getIngredientById(TOPPINGS, t);
+            return item ? `<div class="flex justify-between"><span>${item.emoji} ${item.name}</span></div>` : '';
+        }).join('');
+
         builderEl.innerHTML = `
             <div class="flex flex-col lg:flex-row gap-4">
-                <!-- Pizza Visual -->
-                <div class="flex-shrink-0 flex flex-col items-center">
-                    <div id="pizza-visual-container" class="w-36 h-36 rounded-full pizza-visual bg-amber-900 flex items-center justify-center relative overflow-hidden mb-3">
+                <!-- Pizza Visual + Receipt -->
+                <div class="flex-shrink-0 flex flex-col items-center gap-3">
+                    <div id="pizza-visual-container" class="w-36 h-36 rounded-full pizza-visual bg-amber-900 flex items-center justify-center relative overflow-hidden">
                         ${renderPizzaLayers(order.built)}
                     </div>
-                    <div class="text-xs text-white/50 text-center">
-                        Order: ${crust?.emoji} ${sauce?.emoji} ${cheese?.emoji}<br>
-                        ${order.ordered.toppings.map(t => getIngredientById(TOPPINGS, t)?.emoji || '').join(' ')}
+                    <!-- Full Receipt -->
+                    <div class="w-full max-w-[220px] bg-zinc-950 border border-dashed border-orange-700/50 rounded-xl p-3 text-[11px] font-mono leading-snug">
+                        <div class="text-center text-orange-400 font-bold text-xs mb-2 tracking-wider">RECEIPT</div>
+                        <div class="text-center text-white/60 text-[10px] mb-2">${order.customer.name}</div>
+                        <div class="space-y-0.5 text-white/80">
+                            <div class="flex justify-between"><span>Crust</span><span>${crust?.emoji} ${crust?.name}</span></div>
+                            <div class="flex justify-between"><span>Sauce</span><span>${sauce?.emoji} ${sauce?.name}</span></div>
+                            <div class="flex justify-between"><span>Cheese</span><span>${cheese?.emoji} ${cheese?.name}</span></div>
+                            <div class="text-white/50 pt-1">Toppings</div>
+                            ${topsReceipt || '<div class="pl-1 text-white/40">None</div>'}
+                            <div class="flex justify-between pt-1 border-t border-white/10 mt-1">
+                                <span>Cut style</span><span>${cutOpt?.emoji || ''} ${cutOpt?.label}</span>
+                            </div>
+                        </div>
+                        <div class="flex justify-between font-bold text-emerald-400 mt-2 pt-1.5 border-t border-dashed border-white/20">
+                            <span>TOTAL</span><span>${formatMoney(order.ordered.basePrice)}</span>
+                        </div>
                     </div>
                 </div>
                 
@@ -909,40 +957,78 @@
     function takeOutPizza(slotIndex) {
         const order = gameState.ovenSlots[slotIndex];
         if (!order || order.status !== 'ready') return;
-        order.status = 'ready_to_serve';
+        order.status = 'cutting'; // must cut before serving
+        order.built.cut = null;
         gameState.ovenSlots[slotIndex] = null;
-        showToast(`Pizza ready to serve!`);
+        showToast(`Pizza out of the furnace! Now cut it correctly.`);
         updateAllUI();
     }
 
     function updateReadyUI() {
         const container = document.getElementById('ready-pizzas');
         const countEl = document.getElementById('ready-count');
+        const cuttingOrders = gameState.activeOrders.filter(o => o.status === 'cutting');
         const readyOrders = gameState.activeOrders.filter(o => o.status === 'ready_to_serve');
-        countEl.textContent = `${readyOrders.length} ready`;
+        const total = cuttingOrders.length + readyOrders.length;
+        countEl.textContent = `${total} to finish`;
 
         container.innerHTML = '';
-        if (readyOrders.length === 0) {
+        if (total === 0) {
             container.innerHTML = `
                 <div class="col-span-full flex items-center justify-center h-24 text-white/30 text-sm">
-                    No pizzas ready to serve
+                    No pizzas ready to cut or serve
                 </div>`;
             return;
         }
 
+        // Cutting stage first
+        cuttingOrders.forEach(order => {
+            const match = calculateMatchScore(order);
+            const quality = order.bakeQuality || 80;
+            const wantedCut = CUT_OPTIONS.find(c => c.id === order.ordered.cut);
+            const card = document.createElement('div');
+            card.className = 'bg-zinc-800 border border-orange-600/40 rounded-2xl p-3 flex flex-col col-span-1 md:col-span-2';
+            card.innerHTML = `
+                <div class="flex items-center justify-between mb-1">
+                    <div class="text-xs font-medium truncate">${order.customer.name}</div>
+                    <div class="text-[10px] px-1.5 py-0.5 rounded bg-orange-900/50 text-orange-300">NEEDS CUT</div>
+                </div>
+                <div class="flex gap-3 items-start">
+                    <div class="flex-shrink-0">
+                        <img src="${PIZZA_IMG}" alt="Pizza" class="pizza-img-tiny" onerror="this.outerHTML='<div class=\\'w-14 h-14 rounded-full pizza-visual bg-amber-800 flex items-center justify-center text-xl\\'>🍕</div>'">
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[11px] text-white/50 mb-1">Match ${match}% · Bake ${quality}%</div>
+                        <div class="text-[11px] text-amber-300 mb-2">Customer wants: <strong>${wantedCut?.emoji || ''} ${wantedCut?.label}</strong></div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            ${CUT_OPTIONS.map(c => `
+                                <button onclick="chooseCut('${order.id}', ${typeof c.id === 'string' ? `'${c.id}'` : c.id})"
+                                    class="py-1.5 px-2 rounded-lg text-[11px] border border-white/10 bg-zinc-900 hover:bg-orange-700/60 hover:border-orange-500 transition-colors">
+                                    ${c.emoji} ${c.label}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+
+        // Ready to serve
         readyOrders.forEach(order => {
             const match = calculateMatchScore(order);
             const quality = order.bakeQuality || 80;
+            const cutScore = order.cutScore || 0;
             const card = document.createElement('div');
-            card.className = 'bg-zinc-800 border border-white/10 rounded-2xl p-3 flex flex-col';
+            card.className = 'bg-zinc-800 border border-emerald-600/30 rounded-2xl p-3 flex flex-col';
             card.innerHTML = `
                 <div class="text-xs font-medium truncate mb-1">${order.customer.name}</div>
                 <div class="flex-1 flex items-center justify-center my-2">
                     <img src="${PIZZA_IMG}" alt="Pizza" class="pizza-img-tiny" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <div class="w-14 h-14 rounded-full pizza-visual bg-amber-800 flex items-center justify-center text-xl" style="display:none;">🍕</div>
                 </div>
-                <div class="text-xs text-white/50 mb-2 text-center">
-                    Match: ${match}% · Bake: ${quality}%
+                <div class="text-[11px] text-white/50 mb-2 text-center leading-tight">
+                    Match ${match}% · Bake ${quality}% · Cut ${cutScore}%
                 </div>
                 <button onclick="servePizza('${order.id}')" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold">
                     Serve
@@ -950,6 +1036,29 @@
             `;
             container.appendChild(card);
         });
+    }
+
+    function chooseCut(orderId, cutId) {
+        const order = gameState.activeOrders.find(o => o.id === orderId);
+        if (!order || order.status !== 'cutting') return;
+        order.built.cut = cutId;
+        // Score the cut
+        if (String(order.built.cut) === String(order.ordered.cut)) {
+            order.cutScore = 100;
+        } else {
+            // Partial credit if close (4 vs 6 etc)
+            const wanted = order.ordered.cut;
+            const chosen = order.built.cut;
+            if (wanted === 'whole' || chosen === 'whole') {
+                order.cutScore = 40;
+            } else {
+                const diff = Math.abs(Number(wanted) - Number(chosen));
+                order.cutScore = diff === 2 ? 70 : 50;
+            }
+        }
+        order.status = 'ready_to_serve';
+        showToast(order.cutScore === 100 ? 'Perfect cut! ✂️' : `Cut scored ${order.cutScore}%`, order.cutScore === 100 ? 'success' : 'info');
+        updateAllUI();
     }
 
     function calculateMatchScore(order) {
@@ -991,18 +1100,30 @@
 
         const match = calculateMatchScore(order);
         const quality = order.bakeQuality || 80;
-        const finalScore = Math.round((match * 0.6) + (quality * 0.4));
+        const cutScore = order.cutScore || 50;
 
-        // Base pay
-        let pay = 12 + order.ordered.toppings.length * 2;
+        // Weighted final score (ingredients most important, then bake, then cut)
+        const finalScore = Math.round((match * 0.50) + (quality * 0.30) + (cutScore * 0.20));
+
+        // Convert to 1–5 stars
+        let stars = 1;
+        if (finalScore >= 95) stars = 5;
+        else if (finalScore >= 85) stars = 4;
+        else if (finalScore >= 70) stars = 3;
+        else if (finalScore >= 55) stars = 2;
+        order.stars = stars;
+
+        // Base pay from receipt price
+        let pay = order.ordered.basePrice || (12 + order.ordered.toppings.length * 2);
         // Score multiplier
-        pay = Math.round(pay * (0.5 + finalScore / 100));
-        // Reputation bonus
-        if (finalScore >= 90) pay = Math.round(pay * 1.3);
-        else if (finalScore >= 75) pay = Math.round(pay * 1.1);
+        pay = Math.round(pay * (0.45 + finalScore / 100));
+        // Star bonus
+        if (stars === 5) pay = Math.round(pay * 1.35);
+        else if (stars === 4) pay = Math.round(pay * 1.15);
+        else if (stars === 3) pay = Math.round(pay * 1.05);
 
-        // Tip based on score
-        const tip = Math.round(pay * (finalScore / 100) * 0.4);
+        // Tip based on stars + score
+        const tip = Math.round(pay * (stars / 5) * 0.45);
 
         const totalEarn = pay + tip;
         gameState.money += totalEarn;
@@ -1010,22 +1131,24 @@
         gameState.customersServedToday++;
         gameState.totalScoreToday += finalScore;
 
-        // Reputation change
+        // Reputation change based on stars
         let repChange = 0;
-        if (finalScore >= 95) repChange = 4;
-        else if (finalScore >= 85) repChange = 2;
-        else if (finalScore >= 70) repChange = 1;
-        else if (finalScore >= 50) repChange = -1;
+        if (stars === 5) repChange = 5;
+        else if (stars === 4) repChange = 3;
+        else if (stars === 3) repChange = 1;
+        else if (stars === 2) repChange = -1;
         else repChange = -4;
         gameState.reputation = clamp(gameState.reputation + repChange, 0, 100);
 
         // Remove order
         gameState.activeOrders = gameState.activeOrders.filter(o => o.id !== orderId);
 
-        const msg = finalScore >= 90 
-            ? `Perfect! +${formatMoney(totalEarn)} (tip ${formatMoney(tip)})` 
-            : `Served! +${formatMoney(totalEarn)} · Score ${finalScore}`;
-        showToast(msg, finalScore >= 70 ? 'success' : 'info');
+        // Star display
+        const starStr = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+        const msg = stars >= 4
+            ? `${starStr} Great job! +${formatMoney(totalEarn)} (tip ${formatMoney(tip)})`
+            : `${starStr} Served · +${formatMoney(totalEarn)} · ${finalScore} pts`;
+        showToast(msg, stars >= 4 ? 'success' : (stars >= 3 ? 'info' : 'error'));
         updateAllUI();
     }
 
